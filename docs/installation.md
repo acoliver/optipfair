@@ -40,3 +40,13 @@ grouped-query attention (Llama 3, Qwen, ...) can abort the process on MPS during
 (`LLVM ERROR: Failed to infer result type(s)` from `mps.matmul`), because
 `scaled_dot_product_attention(..., enable_gqa=True)` is not supported there. If you must stay on
 PyTorch 2.6, load the model with `attn_implementation="eager"`.
+
+On M1 and M2 Macs, PyTorch currently computes matrix products whose inner dimension is over
+32,768 with a slow fallback kernel ([pytorch/pytorch#207015](https://github.com/pytorch/pytorch/issues/207015)).
+For language models this includes the backward pass through the output layer whenever the
+vocabulary is larger than that (Llama 3, Qwen, Gemma, SmolLM2, ...), so distillation with
+`optipfair.distillation` is slower than it should be. macOS can also abort that kernel while the
+screen is in use: PyTorch 2.15 and earlier then continue silently with a wrong gradient (the loss
+rises instead of falling), and newer builds raise an `Impacting Interactivity` error. Pruning,
+layer-importance analysis and bias visualization only run forward passes and are not affected;
+neither are M3 and newer chips. The PyTorch issue has a workaround.
